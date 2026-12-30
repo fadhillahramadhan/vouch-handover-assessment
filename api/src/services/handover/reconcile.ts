@@ -74,6 +74,9 @@ function itemText(last: Observation, closed: boolean) {
   if (closed && last.category === 'noise') return 'Noise complaint resolved'
   if (closed && !['routine', 'waiver', 'parcel'].includes(last.category)) return 'Resolved update to review'
   if (last.category === 'no_show' && last.warning) return 'Verify the disputed no-show charge'
+  if (last.category === 'safe' && /护照.{0,20}锁在里面|\bpassport\b.{0,24}\blocked\b.{0,14}\bsafe\b/iu.test(last.source.text)) {
+    return 'Check the safe holding the guest’s passport'
+  }
   const backlog = /\bbacklog of (\d+) passports\b/i.exec(last.source.text)
   if (last.category === 'documents' && backlog) {
     return 'Submit ' + backlog[1] + ' outstanding passports'

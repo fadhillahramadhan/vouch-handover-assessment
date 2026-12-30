@@ -41,6 +41,17 @@ describe('handover API', () => {
     expect(report.warnings.join(' ')).toContain('Checkout date is ambiguous')
   })
 
+  it('pairs the uncertain room 205 observation with the original stay and surfaces the passport safe report', () => {
+    const report = generateHandover(input)
+    const occupancy = report.items.find(item => item.text === 'Verify occupancy before billing')
+    expect(occupancy?.room).toBe('205')
+    expect(occupancy?.refs).toContain('evt_0024')
+    expect(occupancy?.refs.some(ref => report.sources[ref].text.includes('door ajar'))).toBe(true)
+    const safe = report.items.find(item => item.room === '208')
+    expect(safe?.text).toContain('passport')
+    expect(safe?.priority).toBe('act')
+  })
+
   it('retains exact evidence and cannot promote a fee or injected credit to approved', () => {
     const report = generateHandover(input)
     expect(report).toEqual(generateHandover(input))

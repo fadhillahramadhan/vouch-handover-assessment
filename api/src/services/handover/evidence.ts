@@ -87,6 +87,7 @@ function ambiguity(text: string, status: Observation['status'], category: Catego
 function roomIn(text: string) {
   return /^(?:(?:room|rm\.?|chambre)\s*#?\s*)?(\d{2,5})(?=\s|[房#.,—–:])/iu.exec(text)?.[1]
     ?? /\b(?:near|room|rm\.?)\s*#?\s*(\d{2,5})\b/iu.exec(text)?.[1]
+    ?? /\b(?:noticed|found)\s+(\d{2,5})\s+(?:had the door|with (?:its|the) door|was empty)\b/iu.exec(text)?.[1]
 }
 function locationHint(category: Category, text: string) {
   return category === 'leak' ? /\b(?:near|outside|by)\s+(?:room\s+)?(\d{2,5})\b/iu.exec(text)?.[1] : undefined
