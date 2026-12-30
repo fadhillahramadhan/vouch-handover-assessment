@@ -5,6 +5,7 @@ import { URL } from 'node:url'
 import console from 'node:console'
 import mysql from 'mysql2/promise'
 import { hash } from 'argon2'
+import { z } from 'zod'
 
 const url = env.MYSQL_URL
 if (!url || new URL(url).pathname.length < 2) throw new Error('Configure MYSQL_URL with a database name')
@@ -17,7 +18,11 @@ try {
     locked = lock.acquired === 1
     if (!locked) throw new Error('Could not acquire the migration lock')
     await db.query('CREATE TABLE IF NOT EXISTS schema_migration (version SMALLINT NOT NULL PRIMARY KEY)')
-    for (const [version, file] of [[1, 'api/src/database/migrations/001_initial.sql'], [2, 'api/src/database/migrations/002_snapshot.sql']]) {
+    for (const [version, file] of [
+      [1, 'api/src/database/migrations/001_initial.sql'],
+      [2, 'api/src/database/migrations/002_snapshot.sql'],
+      [3, 'api/src/database/migrations/003_issue_action.sql'],
+    ]) {
       const [applied] = await db.execute('SELECT version FROM schema_migration WHERE version=?', [version])
       if (applied.length) continue
       await db.query(await readFile(file, 'utf8'))
@@ -27,7 +32,9 @@ try {
   } else if (mode === 'seed') {
     const email = env.MANAGER_EMAIL?.trim().toLowerCase()
     const password = env.MANAGER_PASSWORD
-    if (!email || !password || password.length < 12) throw new Error('Provide MANAGER_EMAIL and a password of 12 or more characters')
+    if (!z.email().max(254).safeParse(email).success || !password || password.length < 12 || password.length > 512) {
+      throw new Error('Provide a valid MANAGER_EMAIL and a password of 12 to 512 characters')
+    }
     const fixture = JSON.parse(await readFile('data/events.json', 'utf8'))
     await db.beginTransaction()
     try {

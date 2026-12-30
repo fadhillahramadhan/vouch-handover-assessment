@@ -7,10 +7,10 @@ import { cookieName } from '../middleware/hotel-session.js'
 import { morningSchema } from './handover-validation.js'
 
 const loginInput = z.object({
-  hotel: z.string().trim().min(1).max(100),
-  identifier: z.string().trim().min(1).max(254),
+  hotel: z.string().trim().min(1).max(100).optional(),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   password: z.string().min(1).max(512),
-})
+}).or(z.strictObject({ reviewer: z.literal(true) }))
 
 export function managerController(
   auth: ReturnType<typeof managerAuthService>,
@@ -20,17 +20,17 @@ export function managerController(
 
   const current = (req: Request, res: Response) => {
     const manager = req.session.identity
-    res.json({ manager: manager && { name: manager.name } })
+    res.json({ manager: manager && { name: manager.name }, reviewerEmail: auth.reviewerEmail })
   }
   const login = async (req: Request, res: Response) => {
     const input = loginInput.safeParse(req.body)
     if (!input.success) {
-      res.status(400).json({ error: 'Enter your hotel code, user ID or email, and password.' })
+      res.status(400).json({ error: 'Enter a valid email address and password.' })
       return
     }
     const identity = await auth.authenticate(input.data)
     if (!identity) {
-      res.status(401).json({ error: 'Could not sign in with those details.' })
+      res.status(401).json({ error: 'Check your email and password and try again.' })
       return
     }
     await promisify(req.session.regenerate).call(req.session)
@@ -54,7 +54,7 @@ export function managerController(
     }
     const saved = await reports.save(req.session.identity!, date.data)
     if (!saved) {
-      res.status(409).json({ error: 'The demo feed belongs to another hotel.' })
+      res.status(409).json({ error: 'Only the latest completed handover can be saved.' })
       return
     }
     res.status(201).json(saved)

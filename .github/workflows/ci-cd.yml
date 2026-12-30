@@ -35,6 +35,7 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      - run: npm run fixtures
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -100,6 +101,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: handover-image
+      - run: node scripts/fixtures.mjs
       - name: Release the verified image over SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}

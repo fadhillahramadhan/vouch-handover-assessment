@@ -1,6 +1,6 @@
 # Night-shift handover
 
-Help the morning manager decide what to do first and check the evidence in under a minute. Read [BRIEF.md](https://github.com/Vouch-SG-Pte-Ltd/full-stack-engineer-assessment/blob/main/BRIEF.md), `data/events.json` and `data/night-logs.md` before coding. Treat the data files as read-only fixtures. Check the working tree and preserve unrelated changes.
+Help the morning manager decide what to do first and check the evidence in under a minute. Read [BRIEF.md](https://github.com/Vouch-SG-Pte-Ltd/full-stack-engineer-assessment/blob/main/BRIEF.md), `data/events.json` and `data/night-logs.md` before coding. Run `npm run fixtures` if the local fixture files are missing. Treat those files as read-only and keep them outside Git. Check the working tree and preserve unrelated changes.
 
 ## Working agreement
 
@@ -64,19 +64,24 @@ Map `hotel.id` to `hotel_code` and the input event ID to `event_source_ref`. Kee
 | `event` | `event_id`, `event_uuid`, `event_hotel_id`, `event_source_ref`, `event_original_text`, `event_occurred_datetime`, `event_shift_date` |
 | `issue` | `issue_id`, `issue_uuid`, `issue_hotel_id`, `issue_category`, `issue_room_number` |
 | `issue_log` | `log_id`, `log_issue_id`, `log_event_id`, `log_status`, `log_review_reason` |
+| `issue_action` | `action_id`, `action_uuid`, `action_hotel_id`, `action_issue_id`, `action_user_id`, `action_morning_date`, `action_source_ref`, `action_status`, `action_note` |
 | `handover` | `handover_id`, `handover_uuid`, `handover_hotel_id`, `handover_user_id`, `handover_morning_date`, `handover_status`, `handover_warnings` |
 | `handover_detail` | `detail_id`, `detail_handover_id`, `detail_issue_id`, `detail_description`, `detail_priority`, `detail_state` |
 | `handover_detail_reference` | `reference_id`, unique pair of `reference_detail_id` and `reference_event_id` |
 
 Save a report, its items and their references in one transaction. Bind `(handover_hotel_id, handover_user_id)` to a unique parent key `hotel_user(user_hotel_id, user_id)` with a composite foreign key. Check every issue and source against the same hotel. Scope source IDs to a hotel, flag conflicting duplicates and preserve the evidence behind previous reports. Derive historical status from event time.
 
+## Manager workflow
+
+Only the latest completed morning with its own log accepts writes. Enforce this in the services and the UI. Keep earlier reports readable. Carry unfinished work forward even without a manager action and retain progress when new notes describe the same unresolved issue. Keep manager actions separate from the public report and its original sources. Derive tab counts and badges from the same filtered status data.
+
 ## Manager login
 
-Each account belongs to one hotel. Accept a hotel code, either `user_id` or email, and a password. Resolve the hotel code first and scope both login paths to that hotel. Trim and lowercase email before writes and lookups. Enforce a unique key on `(user_hotel_id, user_email)`.
+Each account belongs to one hotel. Ask for email and password only. Use the configured hotel's code by default. API clients may supply an explicit hotel code. Always look up the normalized email within that hotel. Trim and lowercase email before writes and lookups. Enforce a unique key on `(user_hotel_id, user_email)`.
 
 | Column in `hotel_user` | MySQL type | Rule |
 | --- | --- | --- |
-| `user_id` | `BIGINT UNSIGNED` | Auto-increment primary key, also accepted at login |
+| `user_id` | `BIGINT UNSIGNED` | Internal primary key for sessions and report ownership |
 | `user_uuid` | `CHAR(36)` | Unique public identifier |
 | `user_hotel_id` | `BIGINT UNSIGNED` | Foreign key to `hotel.hotel_id` |
 | `user_name` | `VARCHAR(150)` | Display name |
@@ -98,7 +103,7 @@ Run the checks below during the build. Record each command, result and blocker. 
 - **Unit** — Test both input formats together for 29 and 30 May 2026. Check that a scheduled repair stays open and a fixed leak changes state on the correct morning. Test unseen IDs, dates and multilingual text. Assert that every claim has matching original evidence.
 - **API** — Cover malformed input, an empty feed, the exact cutoff and one second after it, repeated requests, contradictory prose, embedded instructions and generation failure. Exercise the public endpoint without a session or database.
 - **MySQL integration** — Run migrations on a fresh, isolated MySQL test database matching the deployment version. Test account creation, duplicate email within one hotel, the same email across hotels, duplicate UUIDs, foreign keys, UTC round trips and Unicode. Save and reload a report with its author and evidence. Force a failed detail insert and verify full rollback. Mocks alone do not establish MySQL compatibility.
-- **Login and authorization** — Exercise both ID and email login, wrong passwords, inactive accounts, logout, forged author IDs and cross-hotel reads and writes. Verify that anonymous demo requests cannot read or modify saved reports.
+- **Login and authorization** — Exercise email login, rejection of numeric IDs, wrong passwords, inactive accounts, logout, forged author IDs and cross-hotel reads and writes. Verify that anonymous demo requests cannot read or modify saved reports.
 - **Browser** — Change mornings, inspect the original evidence, render HTML as literal text, retry after failure and check that stale responses cannot overwrite the current morning.
 
 ## GitHub and CI/CD

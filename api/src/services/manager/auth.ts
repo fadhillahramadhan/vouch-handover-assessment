@@ -2,14 +2,18 @@ import { hash, verify } from 'argon2'
 import { randomUUID } from 'node:crypto'
 import type { managerModel, Identity } from '../../models/manager.js'
 
-export interface Credentials { hotel: string; identifier: string; password: string }
+export interface Credentials { hotel?: string; email: string; password: string }
 
-export function managerAuthService(model: ReturnType<typeof managerModel>) {
+export function managerAuthService(model: ReturnType<typeof managerModel>, defaultHotel: string, reviewerPassword?: string) {
   const dummyPassword = hash(randomUUID())
+  const reviewerEmail = reviewerPassword && defaultHotel === 'lumen-sg' ? 'reviewer@vouch.test' : undefined
 
-  async function authenticate(data: Credentials): Promise<Identity | undefined> {
-    const numeric = /^[1-9]\d{0,19}$/.test(data.identifier) && BigInt(data.identifier) <= 18446744073709551615n
-    const account = await model.findAccount(data.hotel, data.identifier, numeric)
+  async function authenticate(input: Credentials | { reviewer: true }): Promise<Identity | undefined> {
+    const data: Credentials | undefined = 'reviewer' in input
+      ? reviewerPassword && reviewerEmail ? { email: reviewerEmail, password: reviewerPassword } : undefined
+      : input
+    if (!data) return
+    const account = await model.findAccount(data.hotel ?? defaultHotel, data.email)
     const valid = await verify(account?.passwordHash ?? await dummyPassword, data.password).catch(() => false)
     if (!valid || !account || account.active !== 1) return
     const { userId, hotelId, hotelCode, name } = account
@@ -18,5 +22,5 @@ export function managerAuthService(model: ReturnType<typeof managerModel>) {
     return identity
   }
 
-  return { authenticate }
+  return { authenticate, reviewerEmail }
 }

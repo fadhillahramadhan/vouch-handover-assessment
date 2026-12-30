@@ -4,7 +4,8 @@ import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql
 import type { Report, Source, Item } from '../../../shared/handover.js'
 import { hotelZone } from '../utils/hotel-zone.js'
 import type { Identity } from './manager.js'
-import { digest, utcSql } from '../database/connection.js'
+import { utcSql } from '../database/connection.js'
+import { issueFor, withHotelWrite, writeIssue } from './issue.js'
 
 type KeyRow = RowDataPacket & { id: string }
 interface Observation {
@@ -40,30 +41,16 @@ async function writeSource(conn: PoolConnection, account: Identity, event: Obser
   return String(result.insertId)
 }
 
-async function writeIssue(conn: PoolConnection, account: Identity, category: string, initial: Observation, item: Item) {
-  const key = digest(category + '\n' + initial.id)
-  const [rows] = await conn.execute<KeyRow[]>(
-    'SELECT issue_id id FROM issue WHERE issue_hotel_id=? AND issue_thread_key=?',
-    [account.hotelId, key],
-  )
-  if (rows[0]) return rows[0].id
-  const [result] = await conn.execute<ResultSetHeader>(
-    'INSERT INTO issue (issue_uuid,issue_hotel_id,issue_category,issue_room_number,issue_subject,issue_thread_key) VALUES (?,?,?,?,?,?)',
-    [randomUUID(), account.hotelId, category, item.room ?? null, item.text, key],
-  )
-  return String(result.insertId)
-}
-
 export async function saveReport(pool: Pool, account: Identity, analysis: ReportSnapshot, timezone: string) {
   const { report, observations } = analysis
   const uuid = randomUUID()
-  const conn = await pool.getConnection()
-  try {
-    await conn.beginTransaction()
-    const [hotel] = await conn.execute<KeyRow[]>(
-      'SELECT hotel_id id FROM hotel WHERE hotel_id=? FOR UPDATE', [account.hotelId],
+  return withHotelWrite(pool, account.hotelId, async conn => {
+    // A shift has one original 07:00 report. Repeated clicks reuse that snapshot.
+    const [existing] = await conn.execute<KeyRow[]>(
+      'SELECT handover_uuid id FROM handover WHERE handover_hotel_id=? AND handover_morning_date=? ORDER BY handover_id DESC LIMIT 1',
+      [account.hotelId, report.morningDate],
     )
-    if (!hotel.length) throw new Error('The report hotel no longer exists')
+    if (existing.length) return { id: existing[0].id, morningDate: report.morningDate }
     const [header] = await conn.execute<ResultSetHeader>(
       'INSERT INTO handover (handover_uuid,handover_hotel_id,handover_user_id,handover_morning_date,handover_timezone,handover_cutoff_datetime,handover_status,handover_warnings) VALUES (?,?,?,?,?,?,?,?)',
       [uuid, account.hotelId, account.userId, report.morningDate, timezone, utcSql(report.cutoff),
@@ -73,8 +60,7 @@ export async function saveReport(pool: Pool, account: Identity, analysis: Report
     const sourceIds = new Map<string, string>()
     for (const [index, item] of report.items.entries()) {
       const entries = item.refs.map(ref => observations.get(ref)!)
-      const first = entries.findLast(entry => entry.category === entries[0].category)!
-      const issueId = await writeIssue(conn, account, entries[0].category, first, item)
+      const issueId = await writeIssue(conn, account.hotelId, issueFor(item, observations))
       const [detail] = await conn.execute<ResultSetHeader>(
         'INSERT INTO handover_detail (detail_hotel_id,detail_handover_id,detail_issue_id,detail_position,detail_description,detail_note,detail_display_room,detail_priority,detail_state) VALUES (?,?,?,?,?,?,?,?,?)',
         [account.hotelId, header.insertId, issueId, index, item.text, item.detail ?? null, item.room ?? null, item.priority, item.state],
@@ -99,19 +85,15 @@ export async function saveReport(pool: Pool, account: Identity, analysis: Report
         )
       }
     }
-    await conn.commit()
     return { id: uuid, morningDate: report.morningDate }
-  } catch (error) {
-    try { await conn.rollback() } catch { conn.destroy() }
-    throw error
-  } finally {
-    conn.release()
-  }
+  })
 }
 
 export async function listReports(pool: Pool, account: Identity) {
   const [rows] = await pool.execute<(RowDataPacket & { id: string; morningDate: string })[]>(
-    'SELECT handover_uuid id, handover_morning_date morningDate FROM handover WHERE handover_hotel_id=? ORDER BY handover_created_datetime DESC,handover_id DESC LIMIT 50',
+    `SELECT handover_uuid id, handover_morning_date morningDate FROM handover
+     WHERE handover_id IN (SELECT MAX(handover_id) FROM handover WHERE handover_hotel_id=? GROUP BY handover_morning_date)
+     ORDER BY handover_morning_date DESC LIMIT 50`,
     [account.hotelId],
   )
   return rows

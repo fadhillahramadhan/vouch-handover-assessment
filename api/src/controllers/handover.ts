@@ -1,10 +1,11 @@
 import type { Request, Response } from 'express'
 import type { Logger } from 'pino'
 import { requestSchema } from './handover-validation.js'
+import { availableMornings } from '../services/handover/mornings.js'
 import type { DemoFeed, HandoverRequest, Report } from '../../../shared/handover.js'
 
 export function handoverController(fixture: DemoFeed, generate: (input: HandoverRequest) => Report, log: Logger) {
-  const demoInput = (_req: Request, res: Response) => res.json(fixture)
+  const demoInput = (_req: Request, res: Response) => res.json({ ...fixture, mornings: availableMornings(fixture) })
 
   function createReport(req: Request, res: Response) {
     const requestId = res.locals.requestId as string

@@ -13,6 +13,8 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./
 COPY --chown=node:node data ./data
+COPY --chown=node:node scripts/db.mjs ./scripts/db.mjs
+COPY --chown=node:node api/src/database/migrations ./api/src/database/migrations
 USER node
 EXPOSE 3000
 CMD ["node", "dist/api/src/server.js"]

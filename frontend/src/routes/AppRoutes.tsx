@@ -4,13 +4,13 @@ import { HandoverPage } from '../pages/HandoverPage.js'
 import { LoginPage } from '../pages/LoginPage.js'
 
 export function AppRoutes() {
-  const { manager, setManager, signOut } = useManager()
+  const { manager, reviewerEmail, setManager, signOut } = useManager()
   const navigate = useNavigate()
   return <Routes>
     <Route path="/" element={<HandoverPage manager={manager} signOut={signOut}/>}/>
     <Route path="/login" element={manager ? <Navigate to="/" replace/> : <LoginPage
       onLogin={account => { setManager(account); navigate('/', { replace: true }) }}
-      cancel={() => navigate('/')}
+      reviewerEmail={reviewerEmail}
     />}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes>

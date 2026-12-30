@@ -21,7 +21,7 @@ export function Header({ hotelName, manager, signOut }: {
             setError('')
             try { await signOut() } catch { setError('Could not sign out. Try again.') }
           }}>Sign out</button>
-        </> : <Link to="/login">Manager sign in</Link>}
+        </> : <Link to="/login">Sign in</Link>}
       </div>
     </div>
     {error && <p className="container failure notice" role="alert">{error}</p>}

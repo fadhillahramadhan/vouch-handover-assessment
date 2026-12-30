@@ -154,7 +154,7 @@ function headerDate(line: string, morning: DateTime) {
 
 const knownRoutine = /^(?:hi all|few things to pass on|that's it from me)|\b(?:late check-in|checked in|arriv\w+)\b/i
 
-export function extractProse(text: string, morning: DateTime, cutoff: DateTime, warn: (message: string) => void) {
+export function extractProse(text: string, morning: DateTime, cutoff: DateTime, warn: (message: string) => void, dateAnchor = morning) {
   const records: Observation[] = []
   let shift: DateTime | undefined
   const seen = new Set<string>()
@@ -162,7 +162,7 @@ export function extractProse(text: string, morning: DateTime, cutoff: DateTime, 
     const line = raw.trim()
     if (!line || /^[-*_]{3,}$|^>/.test(line)) continue
     if (/^#+\s/.test(line) || /^(?:night of|morning of|shift for)\b/i.test(line)) {
-      shift = headerDate(line, morning)
+      shift = headerDate(line, dateAnchor)
       continue
     }
     const dates = line.match(/^\s*(?:[-*]\s+)?(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2}))(?:\s|$)/)

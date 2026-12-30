@@ -40,6 +40,22 @@ The initial Actions workflow referenced the mapped MySQL service port at job lev
 
 GitHub Actions verified commit `c508669` on Linux with MySQL 8.4 and Chromium. It also smoke-tested the Docker image and uploaded the resulting image archive. The SSH deployment job requires a configured Docker host. The verified preview currently runs locally. [Verification run](https://github.com/fadhillahramadhan/vouch-handover-assessment/actions/runs/52684387018)
 
+### Sign-in follow-up after the build
+
+The original form asked managers for a hotel code and accepted an email address or numeric ID. The demo serves one hotel, so the revised form asks only for email and password. The server defaults to the hotel in the feed and scopes the email lookup to that hotel. The session still carries the internal user ID for report ownership.
+
+The local rerun passed type checks, lint, the build, 12 unit and API checks including architecture tests, 8 MySQL tests and 4 Chromium tests. The new tests cover numeric ID rejection and correcting a failed sign-in. Both local accounts also passed a browser check for sign-in, session persistence after refresh and sign-out.
+
+### Manager workflow after the build
+
+The brief requires unresolved issues to carry over. The read-only archive and separate manager actions are product choices added during local review. Only the latest completed morning with fresh evidence accepts manager updates. An issue left untouched on 29 May appears on 30 May without a manual transfer. A later note can update its evidence while a manager continues work. Once resolved, the issue remains accessible through history. A single original snapshot per hotel and shift preserves the report separately from the action log.
+
+The manager board uses the same filtered issue set for cards and status counts. The server checks the last action ID inside a transaction to reject a conflicting update. A hotel-level lock keeps this simple for a small demo and serializes writes within a hotel. The feed is read at startup. A live shift ingestion service is outside this prototype.
+
+The local follow-up passed type checks, lint, build, 13 unit and API checks, 16 tests on an isolated MySQL 5.7.40 instance, and 7 Chromium tests. A separate two-manager browser run verified the switch from 29 to 30 May, retained progress, read-only past reports, resolution history and reopening. These results cover the local revision. The earlier CI run covers its original commit.
+
+### Lessons and next steps
+
 One surprise was that reopening a disputed no-show required evidence from both the structured export and a Chinese staff note. The report lets the manager see the original decision, the recorded charge and the later dispute in the same history.
 
 In hours 3–6 I would extend the fixture matrix with more prose layouts, languages and room turnover cases, then measure when issues are incorrectly joined or split. The current parser recognizes dated sections, timestamped lines and explicit cues. Older notes without usable dates and unfamiliar phrases require review. I'd add a reviewed sample set for those fallback cases, check browser behaviour with overlapping requests, and run end-to-end smoke checks against a durable deployment.

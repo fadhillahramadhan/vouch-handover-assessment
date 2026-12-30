@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import request from 'supertest'
 import pino from 'pino'
+import { DateTime } from 'luxon'
+import { availableMornings } from '../api/src/services/handover/mornings.js'
 import { input } from './fixtures.js'
 import { createApp } from '../api/src/app.js'
 import { generateHandover } from '../api/src/services/handover/reconcile.js'
@@ -10,6 +12,16 @@ const log = pino({ level: 'silent' })
 const app = createApp(input, undefined, log)
 
 describe('handover API', () => {
+  it('only offers mornings with their own logs after 07:00 in the hotel timezone, including prose-only shifts', async () => {
+    const prior = ['2026-05-26', '2026-05-27', '2026-05-28', '2026-05-29']
+    const all = [...prior, '2026-05-30']
+    expect(availableMornings(input, DateTime.fromISO('2026-05-30T06:59:59+08:00'))).toEqual(prior)
+    expect(availableMornings(input, DateTime.fromISO('2026-05-30T07:00:00+08:00'))).toEqual(all)
+    expect(availableMornings(input, DateTime.fromISO('2026-12-30T07:00:00+08:00'))).toEqual(all)
+    const demo = await request(app).get('/demo-input').expect(200)
+    expect(demo.body.mornings).toEqual(all)
+  })
+
   it('reconciles the corridor leak and keeps the scheduled aircon repair open', async () => {
     const before = await request(app).post('/handover').send({ ...input, morningDate: '2026-05-29' }).expect(200)
     const after = await request(app).post('/handover').send(input).expect(200)

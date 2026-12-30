@@ -4,10 +4,14 @@ export type Identity = { hotelId: string; hotelCode: string; userId: string; nam
 interface LoginRow extends RowDataPacket, Identity { passwordHash: string; active: number }
 
 export function managerModel(pool: Pool) {
-  async function findAccount(hotel: string, identifier: string, useUserId: boolean) {
+  async function findAccount(hotel: string, email: string) {
     const [rows] = await pool.execute<LoginRow[]>(
-      'SELECT u.user_id userId,h.hotel_id hotelId,h.hotel_code hotelCode,u.user_name name,u.user_password_hash passwordHash,u.user_is_active active FROM hotel_user u JOIN hotel h ON u.user_hotel_id=h.hotel_id WHERE h.hotel_code=? AND ' + (useUserId ? 'u.user_id=CAST(? AS UNSIGNED)' : 'u.user_email=?') + ' LIMIT 1',
-      [hotel, identifier.toLowerCase()],
+      `SELECT u.user_id userId, h.hotel_id hotelId, h.hotel_code hotelCode, u.user_name name,
+              u.user_password_hash passwordHash, u.user_is_active active
+         FROM hotel_user u JOIN hotel h ON u.user_hotel_id = h.hotel_id
+        WHERE h.hotel_code = ? AND u.user_email = ?
+        LIMIT 1`,
+      [hotel, email],
     )
     return rows[0]
   }

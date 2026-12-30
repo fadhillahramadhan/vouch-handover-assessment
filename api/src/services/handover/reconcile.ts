@@ -68,7 +68,7 @@ function group(records: Observation[], warnings: Set<string>) {
   return [...buckets.values()].flat()
 }
 
-function itemText(last: Observation, closed: boolean) {
+export function itemText(last: Observation, closed: boolean) {
   if (closed && last.category === 'leak') return 'Corridor leak resolved'
   if (closed && last.category === 'no_show') return 'No-show charge recorded'
   if (closed && last.category === 'noise') return 'Noise complaint resolved'
@@ -108,7 +108,7 @@ function summarize(thread: Thread, morningDate: string, warnings: Set<string>) {
   let state: State = openedEarlier ? 'still_open' : 'new_tonight'
   if (closed && !inCurrentShift) state = 'resolved_earlier'
   if (closed && inCurrentShift && (openedEarlier || history.some(event => event.status === 'open'))) state = 'newly_resolved'
-  if (state === 'resolved_earlier' && history.length === 1 && last.category === 'routine') return
+  const archived = state === 'resolved_earlier' && history.length === 1 && last.category === 'routine'
 
   const activeIssue = !closed && !(last.status === 'unknown' && /^(?:routine|other)$/.test(last.category))
   const priority = closed || last.category === 'health' ? 'fyi' : activeIssue && urgent.has(last.category) ? 'act' : 'pending'
@@ -122,7 +122,7 @@ function summarize(thread: Thread, morningDate: string, warnings: Set<string>) {
   if (last.room ?? last.relatedRoom) item.room = last.room ?? last.relatedRoom
   item.detail = last.warning ?? last.source.text
   if (last.warning && !closed) warnings.add(last.warning)
-  return item
+  return { item, closed, archived }
 }
 
 export function analyzeHandover(input: HandoverRequest) {
@@ -141,9 +141,10 @@ export function analyzeHandover(input: HandoverRequest) {
       : 'No usable records were found by the cutoff. Verify the feed.')
   }
 
-  const items = group(records, warnings)
-    .map(thread => summarize(thread, input.morningDate, warnings))
-    .filter((item): item is Item => item !== undefined)
+  const summaries = group(records, warnings).map(thread => summarize(thread, input.morningDate, warnings))
+  const archived = summaries.filter(summary => summary.archived).map(summary => summary.item)
+  const closedRefs = new Set(summaries.filter(summary => summary.closed).map(summary => summary.item.refs[0]))
+  const items = summaries.filter(summary => !summary.archived).map(summary => summary.item)
     .sort((a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority))
 
   const original = new Map(records.map(record => [record.id, record.source]))
@@ -155,7 +156,7 @@ export function analyzeHandover(input: HandoverRequest) {
     }),
   )
   const report: Report = { morningDate: input.morningDate, cutoff: cutoff.toISO()!, items, sources, warnings: [...warnings] }
-  return { report, observations: new Map(records.map(entry => [entry.id, entry])) }
+  return { report, archived, closedRefs, observations: new Map(records.map(entry => [entry.id, entry])) }
 }
 
 export function generateHandover(input: HandoverRequest): Report {

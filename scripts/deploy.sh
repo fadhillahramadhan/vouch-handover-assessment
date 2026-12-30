@@ -7,11 +7,18 @@ name=vouch-handover
 previous=vouch-handover-previous
 image="vouch-handover:$sha"
 env_args=()
+network_args=()
 if [[ -r /etc/vouch-handover.env ]]; then
   env_args=(--env-file /etc/vouch-handover.env)
 fi
+if docker network inspect vouch-handover >/dev/null 2>&1; then
+  network_args=(--network vouch-handover)
+fi
 
 docker image inspect "$image" >/dev/null
+if ((${#env_args[@]})); then
+  docker run --rm "${network_args[@]}" "${env_args[@]}" "$image" node scripts/db.mjs migrate
+fi
 docker rm -f "$previous" >/dev/null 2>&1 || true
 if docker container inspect "$name" >/dev/null 2>&1; then
   docker stop "$name" >/dev/null
@@ -27,8 +34,8 @@ restore_previous() {
 }
 
 if ! docker run -d --name "$name" --restart unless-stopped \
-  --publish 127.0.0.1:3000:3000 \
-  "${env_args[@]}" --env TRUST_PROXY=1 "$image"; then
+  --publish "127.0.0.1:${VOUCH_HOST_PORT:-4393}:3000" \
+  "${network_args[@]}" "${env_args[@]}" --env TRUST_PROXY=1 "$image"; then
   restore_previous
   exit 1
 fi
