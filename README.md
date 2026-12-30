@@ -70,4 +70,4 @@ Run `node scripts/smoke.mjs http://localhost:3000` against a running app to veri
 
 The GitHub workflow runs the checks, starts the built container for a smoke test, and packages the verified image on `main`. The optional SSH deployment requires a configured host with Docker and an HTTPS reverse proxy, plus deployment secrets and `PUBLIC_BASE_URL`. Set the repository variable `DEPLOY_ENABLED` to `true` once that host is ready. The public deployment URL is pending.
 
-See the [assessment brief](BRIEF.md).
+See the [assessment brief](BRIEF.md), [build decisions](DECISIONS.md) and [conversation excerpt](AI-CONVERSATION.md).

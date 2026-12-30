@@ -103,7 +103,7 @@ Run the checks below during the build. Record each command, result and blocker. 
 
 ## GitHub and CI/CD
 
-- **Repository** — Use the candidate's repository and `main` as the default branch. Keep incremental commits. Commit the app, tests, migrations, CI/CD files, dependency manifests, README and `AGENTS.md`. Keep the conversation excerpt, assessment notes, design references and credentials in the local workspace.
+- **Repository** — Use the candidate's repository and `main` as the default branch. Keep incremental commits. Commit the app, tests, migrations, CI/CD files, dependency manifests, README, `AGENTS.md` and the reviewed assessment documents. Keep design references and credentials in the local workspace.
 - **CI** — Define one [GitHub Actions workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) in `.github/workflows/ci-cd.yml`. Run `verify` on pull requests targeting `main` and pushes to `main`. Use a Linux runner, read-only repository access, the project's pinned Node.js version and `npm ci`. Run type checks, lint, unit and API tests, the build and browser tests. Fail the job if any required check fails.
 - **MySQL in CI** — Start a disposable [MySQL service container](https://docs.github.com/en/actions/concepts/use-cases/about-service-containers) in `verify`. Wait for readiness, apply migrations and run the MySQL and login tests above with test-only credentials. Fail if MySQL is unavailable or the suite is skipped.
 - **CD** — Give `deploy` a `needs: verify` dependency. Deploy only on a successful push run for `refs/heads/main`. Use the exact artifact built by that run. Serialize deployments and restrict deployment credentials to the [production environment](https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments). Pull requests must never deploy or receive production secrets.
@@ -112,4 +112,4 @@ Run the checks below during the build. Record each command, result and blocker. 
 ## Delivery
 
 - Run the project’s type checks, tests and build. Verify the deployed browser and API with a real `curl` request. Provide the repository URL, both deployed URLs and a reproducible request.
-- In the local decisions document, record tradeoffs, reconciliation, grounding, unseen-input limits, one verified AI suggestion and its test, a surprise and plans for hours 3–6. Keep the conversation excerpt in the local handoff.
+- Record tradeoffs, reconciliation, grounding, unseen-input limits, one verified AI suggestion and its test, a surprise and plans for hours 3–6. Include an authentic conversation excerpt focused on the assessment.
