@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.env*
+!.env.example
+Vouch-design-handoff.zip
+references/hotel-handover.png
+references/hotel-views.png

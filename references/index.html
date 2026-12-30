@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vouch · Referensi antarmuka</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;color:#20233e;background:#f5f6fb}header{background:#fff;box-shadow:0 1px 0 #dde0ea;position:sticky;top:0;z-index:1}nav{display:flex;align-items:center;gap:14px;max-width:1480px;padding:13px 24px;margin:auto}b{margin-right:auto;letter-spacing:-.02em}strong{color:#4c4aca}a,select{font:inherit;border:1px solid #dce0ec;border-radius:9px;color:#35366a;background:white;padding:8px 12px;text-decoration:none}a:focus-visible,select:focus-visible{outline:2px solid #5351d9}main{margin:20px auto 32px;width:calc(100% - 38px);max-width:1440px}#preview{display:block;margin:auto;max-width:100%;border:0;padding:0;background:white;width:fit-content;box-shadow:0 3px 16px #292b5a0c;outline:1px solid #e0e3ef;overflow:hidden;border-radius:14px}img{display:block;max-width:100%;height:auto}p{text-align:center;font-size:13px;color:#555a75}span{font-size:13px;color:#62687a}
+@media(max-width:740px){nav{padding:9px;gap:7px}b,nav span{display:none}select{min-width:0;flex:1}main{width:100%;margin:12px auto}p{padding-inline:12px}a,select{font-size:14px}}
+</style>
+</head>
+<body>
+<header><nav><b><strong>Vouch</strong> &nbsp; Referensi desain</b>
+<span id="order"></span>
+<select id="choice" aria-label="Pilih tampilan">
+<option value="handover-desktop">Desktop · Laporan pagi</option>
+<option value="handover-full">Desktop · Laporan lengkap</option>
+<option value="manager-login">Desktop · Login</option>
+<option value="handover-mobile">Ponsel · Laporan pagi</option>
+<option value="sources-mobile">Ponsel · Detail &amp; sumber</option>
+<option value="calendar-mobile">Ponsel · Pilih tanggal</option>
+<option value="login-mobile">Ponsel · Login</option>
+</select>
+<a id="raw" href="handover-desktop.png" target="_blank" rel="noopener">Buka PNG</a></nav></header>
+<main>
+<a id="preview" href="handover-desktop.png" target="_blank" rel="noopener"><img id="shot" alt="Desktop · Laporan pagi" src="handover-desktop.png"></a>
+<p>Mockup statis. Gunakan menu di atas untuk berganti tampilan dan klik gambar untuk melihat ukuran asli.</p>
+</main>
+<script>
+const menu=document.querySelector('select')
+function show(){
+  const file=menu.value+'.png'
+  document.querySelector('#order').textContent=(menu.selectedIndex+1)+' / '+menu.length
+  document.querySelector('#shot').alt=menu.selectedOptions[0].textContent
+  document.querySelector('#shot').src=file
+  document.querySelectorAll('a').forEach(link=>link.href=file)
+  window.scrollTo(0,0)
+}
+if(matchMedia('(max-width:740px)').matches)menu.value='handover-mobile'
+menu.addEventListener('change',show)
+document.addEventListener('keydown',event=>{
+  if(event.target===menu || event.altKey || event.metaKey || event.ctrlKey)return
+  const step=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0
+  if(step){menu.selectedIndex=(menu.selectedIndex+step+menu.length)%menu.length;show()}
+})
+show()
+</script>
+</body></html>
