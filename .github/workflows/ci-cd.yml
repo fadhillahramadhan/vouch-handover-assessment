@@ -1,0 +1,124 @@
+name: Handover CI and delivery
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: temporary-ci-root
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: handover_ci_test
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run fixtures
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Test against MySQL 8.4 over TLS
+        env:
+          MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          ca_file="$(mktemp)"
+          trap 'rm -f "$ca_file"' EXIT
+          # Trust the CA copied directly from this disposable service container.
+          docker cp "$MYSQL_CONTAINER:/var/lib/mysql/ca.pem" "$ca_file"
+          MYSQL_TEST_URL="$(node --input-type=module - "$ca_file" <<'NODE'
+          import { readFileSync } from 'node:fs'
+          const url = new URL('mysql://root:temporary-ci-root@127.0.0.1/handover_ci_test')
+          url.port = process.env.MYSQL_PORT
+          url.searchParams.set('ssl', JSON.stringify({
+            ca: readFileSync(process.argv[2], 'utf8'),
+            rejectUnauthorized: true,
+          }))
+          console.log(url.href)
+          NODE
+          )"
+          export MYSQL_TEST_URL
+          npm run test:mysql
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - name: Verify the application image
+        run: |
+          docker build --tag "vouch-handover:$GITHUB_SHA" .
+          docker run -d --name vouch-smoke -p 127.0.0.1:4381:3000 "vouch-handover:$GITHUB_SHA"
+          trap 'docker rm -f vouch-smoke >/dev/null' EXIT
+          node scripts/smoke.mjs http://127.0.0.1:4381
+      - name: Pack the verified image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          docker save "vouch-handover:$GITHUB_SHA" -o image.tar
+          sha256sum image.tar > image.sha256
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: handover-image
+          path: |
+            image.tar
+            image.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: vouch-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: handover-image
+      - run: node scripts/fixtures.mjs
+      - name: Release the verified image over SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?}" "${DEPLOY_USER:?}" "${DEPLOY_KEY:?}" "${DEPLOY_KNOWN_HOSTS:?}" "${PUBLIC_BASE_URL:?}"
+          sha256sum -c image.sha256
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/vouch_deploy
+          chmod 600 ~/.ssh/vouch_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          options=(-i "$HOME/.ssh/vouch_deploy" -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          ssh "${options[@]}" "$target" docker load < image.tar
+          ssh "${options[@]}" "$target" bash -s -- "$GITHUB_SHA" < scripts/deploy.sh
+          node scripts/smoke.mjs "$PUBLIC_BASE_URL"
