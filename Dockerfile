@@ -15,4 +15,4 @@ COPY --chown=node:node package.json ./
 COPY --chown=node:node data ./data
 USER node
 EXPOSE 3000
-CMD ["node", "dist/server/main.js"]
+CMD ["node", "dist/api/src/server.js"]

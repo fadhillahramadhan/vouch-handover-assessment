@@ -6,14 +6,14 @@ import { hash } from 'argon2'
 import request from 'supertest'
 import pino from 'pino'
 import { input } from './fixtures.js'
-import { createApp } from '../src/server/app.js'
-import { connectDatabase } from '../src/server/database.js'
-import { managerRoutes } from '../src/server/login.js'
+import { createApp } from '../api/src/app.js'
+import { connectDatabase } from '../api/src/database/connection.js'
+import { configureManager } from '../api/src/config/manager.js'
 
 const uri = process.env.MYSQL_TEST_URL
 if (!uri || !new URL(uri).pathname.endsWith('_test')) throw new Error('Set MYSQL_TEST_URL to a fresh test schema ending in _test.')
 const pool = connectDatabase(uri)
-const app = createApp(input, undefined, pino({ level: process.env.LOG_LEVEL ?? 'silent' }), managerRoutes(pool, randomUUID(), input, false))
+const app = createApp(input, undefined, pino({ level: process.env.LOG_LEVEL ?? 'silent' }), configureManager(pool, randomUUID(), input, false))
 const password = 'assessment-' + randomUUID()
 const first = request.agent(app)
 const other = request.agent(app)
@@ -24,8 +24,8 @@ beforeAll(async () => {
   try {
     const [tables] = await migration.query<mysql.RowDataPacket[]>('SHOW TABLES')
     expect(tables).toHaveLength(0)
-    await migration.query(await readFile('references/schema.sql', 'utf8'))
-    await migration.query(await readFile('db/002_snapshot.sql', 'utf8'))
+    await migration.query(await readFile('api/src/database/migrations/001_initial.sql', 'utf8'))
+    await migration.query(await readFile('api/src/database/migrations/002_snapshot.sql', 'utf8'))
   } finally {
     await migration.end()
   }

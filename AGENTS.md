@@ -4,7 +4,7 @@ Help the morning manager decide what to do first and check the evidence in under
 
 ## Working agreement
 
-- See the [design notes](references/README.md), [screenshot gallery](references/index.html) and [MySQL schema](references/schema.sql). Treat these as preparation. Keep the dashboard white and list-based. Show original evidence beside the selected item on desktop and in a dedicated view on mobile. Keep hotel imagery out of the evidence.
+- Keep the dashboard white and list-based. Show original evidence beside the selected item on desktop and in a dedicated view on mobile. Use the [numbered MySQL migrations](api/src/database/migrations) for database setup.
 - Stay in preparation until the candidate starts the build. Record preparation separately and log actual start and stop times with timezone for the single two-hour session. Record unfinished work.
 - Work in small, testable steps. Start with one issue that spans nights, then connect the API and browser. Prioritize correct reports, evidence, error handling and focused tests. Keep login and storage separate from the stateless demo.
 - Keep the HTTP handler thin. The browser calls the same service as API clients.
@@ -26,6 +26,9 @@ Use this stack for the build. Keep the browser and API in one npm project and de
 
 ## Design rules for this codebase
 
+- Keep Express in `api/` and React in `frontend/`. Keep their public API contract in `shared/`.
+- Follow routes, controllers, services and then models for database-backed use cases. Controllers validate HTTP inputs, call a service and map its result to an HTTP response. Keep business rules in services and SQL in models or database adapters. Wire dependencies in `api/src/config`.
+- Group React features under `frontend/src/features`. Keep page composition, route definitions and shared UI in their respective folders. Keep API requests in feature services. Create folders when a current feature uses them.
 - **SOLID**
   - **Single responsibility** — Separate input validation, evidence extraction, issue reconciliation and rendering. A handler should never decide whether a repair is complete.
   - **Open/closed** — Normalize each input format into the same observation type. Adding a format should leave reconciliation unchanged.
@@ -100,7 +103,7 @@ Run the checks below during the build. Record each command, result and blocker. 
 
 ## GitHub and CI/CD
 
-- **Repository** — During the build, set up a GitHub repository for the submission. Verify that `origin` points to the candidate's repository and use `main` as the default branch. Keep the full commit history without squashing. Commit the workflow, lockfile, `AGENTS.md` and `DECISIONS.md`. Ignore local secrets and include a placeholder-only `.env.example`.
+- **Repository** — Use the candidate's repository and `main` as the default branch. Keep incremental commits. Commit the app, tests, migrations, CI/CD files, dependency manifests, README and `AGENTS.md`. Keep the conversation excerpt, assessment notes, design references and credentials in the local workspace.
 - **CI** — Define one [GitHub Actions workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) in `.github/workflows/ci-cd.yml`. Run `verify` on pull requests targeting `main` and pushes to `main`. Use a Linux runner, read-only repository access, the project's pinned Node.js version and `npm ci`. Run type checks, lint, unit and API tests, the build and browser tests. Fail the job if any required check fails.
 - **MySQL in CI** — Start a disposable [MySQL service container](https://docs.github.com/en/actions/concepts/use-cases/about-service-containers) in `verify`. Wait for readiness, apply migrations and run the MySQL and login tests above with test-only credentials. Fail if MySQL is unavailable or the suite is skipped.
 - **CD** — Give `deploy` a `needs: verify` dependency. Deploy only on a successful push run for `refs/heads/main`. Use the exact artifact built by that run. Serialize deployments and restrict deployment credentials to the [production environment](https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments). Pull requests must never deploy or receive production secrets.
@@ -109,4 +112,4 @@ Run the checks below during the build. Record each command, result and blocker. 
 ## Delivery
 
 - Run the project’s type checks, tests and build. Verify the deployed browser and API with a real `curl` request. Provide the repository URL, both deployed URLs and a reproducible request.
-- Keep incremental commits. Record tradeoffs, reconciliation, grounding, unseen-input limits, one verified AI suggestion with its test result and any correction commit, a surprise and plans for hours 3–6 in `DECISIONS.md`. Keep an authentic, privacy-reviewed conversation excerpt for the handoff.
+- In the local decisions document, record tradeoffs, reconciliation, grounding, unseen-input limits, one verified AI suggestion and its test, a surprise and plans for hours 3–6. Keep the conversation excerpt in the local handoff.

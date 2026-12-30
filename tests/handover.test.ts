@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest'
 import request from 'supertest'
 import pino from 'pino'
 import { input } from './fixtures.js'
-import { createApp } from '../src/server/app.js'
-import { generateHandover } from '../src/server/handover.js'
-import { requestSchema } from '../src/server/contract.js'
+import { createApp } from '../api/src/app.js'
+import { generateHandover } from '../api/src/services/handover/reconcile.js'
+import { requestSchema } from '../api/src/controllers/handover-validation.js'
 
 const log = pino({ level: 'silent' })
 const app = createApp(input, undefined, log)

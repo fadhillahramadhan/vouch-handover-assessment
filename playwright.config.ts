@@ -6,7 +6,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROME },
   },
   webServer: {
-    command: 'node dist/server/main.js',
+    command: 'node dist/api/src/server.js',
     env: { PORT: '4380', LOG_LEVEL: 'silent', MYSQL_URL: '' },
     url: 'http://127.0.0.1:4380/healthz',
     reuseExistingServer: false,

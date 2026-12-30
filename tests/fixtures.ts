@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { requestSchema } from '../src/server/contract.js'
+import { requestSchema } from '../api/src/controllers/handover-validation.js'
 
 export const input = requestSchema.parse({
   ...JSON.parse(readFileSync('data/events.json', 'utf8')),

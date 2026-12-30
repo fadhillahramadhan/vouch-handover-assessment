@@ -6,5 +6,6 @@ playwright-report/
 .env*
 !.env.example
 Vouch-design-handoff.zip
-references/hotel-handover.png
-references/hotel-views.png
+/references/
+/AI-CONVERSATION.md
+/DECISIONS.md

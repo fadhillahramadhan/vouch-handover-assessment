@@ -7,7 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "dev": "tsx watch src/server/main.ts",
+    "dev": "tsx watch api/src/server.ts",
     "ui:dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -15,7 +15,7 @@
     "test:mysql": "vitest run --config vitest.mysql.config.ts",
     "test:browser": "playwright test",
     "build": "vite build && tsc -p tsconfig.server.json",
-    "start": "node dist/server/main.js",
+    "start": "node --env-file-if-exists=.env dist/api/src/server.js",
     "db:migrate": "node --env-file-if-exists=.env scripts/db.mjs migrate",
     "db:seed": "node --env-file-if-exists=.env scripts/db.mjs seed"
   },
@@ -29,6 +29,7 @@
     "pino": "^10.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {

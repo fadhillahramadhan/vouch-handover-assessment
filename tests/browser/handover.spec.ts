@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test'
 
+test('loads the manager sign-in route directly', async ({ page }) => {
+  const reply = await page.goto('/login')
+  expect(reply?.status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Manager sign in' })).toBeVisible()
+  await expect(page.getByLabel('User ID or email')).toBeVisible()
+  await page.getByRole('button', { name: 'View demo handover' }).click()
+  await expect(page.getByRole('heading', { name: 'Morning handover' })).toBeVisible()
+})
+
 test('changes the selected morning and inspects its original sources', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Morning handover' })).toBeVisible()

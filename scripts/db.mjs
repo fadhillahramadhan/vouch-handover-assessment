@@ -17,7 +17,7 @@ try {
     locked = lock.acquired === 1
     if (!locked) throw new Error('Could not acquire the migration lock')
     await db.query('CREATE TABLE IF NOT EXISTS schema_migration (version SMALLINT NOT NULL PRIMARY KEY)')
-    for (const [version, file] of [[1, 'references/schema.sql'], [2, 'db/002_snapshot.sql']]) {
+    for (const [version, file] of [[1, 'api/src/database/migrations/001_initial.sql'], [2, 'api/src/database/migrations/002_snapshot.sql']]) {
       const [applied] = await db.execute('SELECT version FROM schema_migration WHERE version=?', [version])
       if (applied.length) continue
       await db.query(await readFile(file, 'utf8'))
@@ -34,7 +34,7 @@ try {
       const { id, name, timezone } = fixture.hotel
       await db.execute('INSERT INTO hotel (hotel_uuid,hotel_code,hotel_name,hotel_timezone) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE hotel_id=hotel_id', [randomUUID(), id, name, timezone])
       const [[hotel]] = await db.execute('SELECT hotel_id FROM hotel WHERE hotel_code=?', [id])
-      await db.execute('INSERT INTO hotel_user (user_uuid,user_hotel_id,user_name,user_email,user_password_hash) VALUES (?,?,?,?,?)', [randomUUID(), hotel.hotel_id, 'Demo Manager', email, await hash(password)])
+      await db.execute('INSERT INTO hotel_user (user_uuid,user_hotel_id,user_name,user_email,user_password_hash) VALUES (?,?,?,?,?)', [randomUUID(), hotel.hotel_id, env.MANAGER_NAME?.trim() || 'Demo Manager', email, await hash(password)])
       await db.commit()
       console.log('Created Lumen manager. Sign in with the supplied email.')
     } catch (error) {

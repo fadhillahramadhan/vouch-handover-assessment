@@ -38,9 +38,29 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: npm run test:mysql
+      - name: Test against MySQL 8.4 over TLS
         env:
-          MYSQL_TEST_URL: mysql://root:temporary-ci-root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/handover_ci_test
+          MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          ca_file="$(mktemp)"
+          trap 'rm -f "$ca_file"' EXIT
+          # Trust the CA copied directly from this disposable service container.
+          docker cp "$MYSQL_CONTAINER:/var/lib/mysql/ca.pem" "$ca_file"
+          MYSQL_TEST_URL="$(node --input-type=module - "$ca_file" <<'NODE'
+          import { readFileSync } from 'node:fs'
+          const url = new URL('mysql://root:temporary-ci-root@127.0.0.1/handover_ci_test')
+          url.port = process.env.MYSQL_PORT
+          url.searchParams.set('ssl', JSON.stringify({
+            ca: readFileSync(process.argv[2], 'utf8'),
+            rejectUnauthorized: true,
+          }))
+          console.log(url.href)
+          NODE
+          )"
+          export MYSQL_TEST_URL
+          npm run test:mysql
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
